@@ -1,0 +1,276 @@
+/* Reset and Font Setup */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Poppins', sans-serif;
+  font-size: 14px;
+}
+
+/* Full Background */
+body {
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: url('images/image8.jpeg') no-repeat center center/cover;
+  min-height: 100vh;
+}
+
+/* Glass Container */
+.container {
+  width: 350px;
+  padding: 40px 30px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(15px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+  color: #fff;
+  text-align: center;
+}
+
+/* Title */
+.container h2 {
+  margin-bottom: 25px;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+/* --- Form Input Styling (form-group) --- */
+.form-group {
+  position: relative;
+  margin-bottom: 25px; /* Default margin for spacing elements */
+}
+
+/* Specific class to remove margin on the password group for inline options */
+.form-group.no-margin {
+    margin-bottom: 0; /* REMOVES GAP BELOW PASSWORD FIELD LINE */
+}
+
+/* Style for the actual input element */
+.container input[type="text"],
+.container input[type="password"],
+.container input[type="email"],
+.container input[type="tel"],
+.container input[type="date"] {
+  width: 100%;
+  padding: 10px 40px 10px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #fff;
+  color: #fff;
+  outline: none;
+  margin-bottom: 5px;
+}
+
+/* Icon positioning */
+.form-group i {
+  position: absolute;
+  right: 0; 
+  top: 10px;
+  transform: translateY(0);
+  color: #fff;
+  font-size: 16px;
+}
+
+/* Label Positioning (Floating effect setup) */
+.form-group label {
+    position: absolute;
+    top: 10px;
+    left: 0;
+    pointer-events: none;
+    transition: 0.3s;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+/* Floating Label Effect */
+.container input:focus + label,
+.container input:not(:placeholder-shown) + label {
+    top: -10px;
+    left: 0;
+    font-size: 12px;
+    color: #00bcd4;
+}
+
+/* --- Options (Remember Me & Forgot Password) Layout --- */
+
+.options {
+  display: flex;
+  justify-content: space-between; 
+  align-items: center; 
+  font-size: 14px;
+  /* Reduced margin to bring it close to the password label, and below the line */
+  margin: 5px 0 15px 0; 
+  height: 20px; 
+}
+
+.options a {
+  color: #00bcd4;
+  text-decoration: none;
+}
+
+.options a:hover {
+  text-decoration: underline;
+}
+
+/* --- Custom Checkbox Styling for Remember Me --- */
+
+.custom-checkbox-container {
+  display: block;
+  position: relative;
+  padding-left: 25px; 
+  cursor: pointer;
+  font-size: 14px;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  color: #fff;
+  padding-top: 1px; 
+  height: 18px; 
+  margin-bottom: 0;
+}
+
+/* Hide the browser's default checkbox */
+.custom-checkbox-container input {
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  height: 0;
+  width: 0;
+  border: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Create a custom checkbox (the white square) */
+.checkmark {
+  position: absolute;
+  top: 1px; /* Vertical alignment fix */
+  left: 0;
+  height: 16px;
+  width: 16px;
+  background-color: #eee; /* White background */
+  border-radius: 2px;
+}
+
+/* When the checkbox is checked, add a dark background */
+.custom-checkbox-container input:checked ~ .checkmark {
+  background-color: #212121; /* Dark background when checked */
+}
+
+/* Style the checkmark/indicator (the actual white tick) */
+.checkmark:after {
+  content: "";
+  position: absolute;
+  display: none;
+  left: 5px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid white; /* White tick */
+  border-width: 0 2px 2px 0;
+  -webkit-transform: rotate(45deg);
+  -ms-transform: rotate(45deg);
+  transform: rotate(45deg);
+}
+
+/* Show the checkmark when checked */
+.custom-checkbox-container input:checked ~ .checkmark:after {
+  display: block;
+}
+
+/* --- End Custom Checkbox Styling --- */
+
+
+/* Horizontal Separator Line (The line before LOGIN) */
+.separator-line {
+    border: 0;
+    height: 1px;
+    background: #fff;
+    margin: 10px 0 25px 0; /* Space above and below the line */
+}
+
+
+/* Radio Buttons (User Type) */
+.user-type {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin: 20px 0 25px;
+}
+
+.user-type input[type="radio"] {
+  display: none;
+}
+
+.user-type label {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 25px;
+  padding: 8px 20px;
+  cursor: pointer;
+  color: #fff;
+  transition: 0.3s;
+}
+
+.user-type input[type="radio"]:checked + span {
+  background: #00bcd4;
+  box-shadow: 0 0 10px #00bcd4;
+  color: #fff;
+}
+.user-type label span {
+    display: block;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: none;
+}
+
+/* Button */
+button, .btn, #btn {
+  width: 100%;
+  padding: 10px 0;
+  border: none;
+  border-radius: 25px;
+  background: #00bcd4;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s;
+  font-size: 16px;
+}
+
+button:hover, .btn:hover, #btn:hover {
+  background: #00bcd4;
+  box-shadow: 0 0 10px #00bcd4;
+}
+
+/* Message for errors/success */
+.message {
+    color: #00bcd4;
+    background: rgba(0, 188, 212, 0.2);
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 15px;
+    font-weight: 500;
+}
+
+/* Bottom Links */
+p {
+  margin-top: 15px;
+  font-size: 14px;
+  color: #fff;
+}
+
+p a {
+  color: #00bcd4;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+p a:hover {
+  text-decoration: underline;
+}
