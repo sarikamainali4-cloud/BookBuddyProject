@@ -1,14 +1,28 @@
 <?php
 session_start();
+include('../db_connect.php'); // Connect to your database
+
+// Check if admin is logged in
 if (!isset($_SESSION['username']) || $_SESSION['role'] !== 'admin') {
     header("Location: login.php");
     exit();
 }
 
-// Dummy data
-$totalUsers = 13;
-$totalGenres = 7;
-$totalBooks = 2;
+// Fetch total users
+$result = $conn->query("SELECT COUNT(*) AS total FROM users");
+$totalUsers = $result->fetch_assoc()['total'];
+
+// Fetch total genres
+$result = $conn->query("SELECT COUNT(*) AS total FROM genres");
+$totalGenres = $result->fetch_assoc()['total'];
+
+// Fetch total books
+$result = $conn->query("SELECT COUNT(*) AS total FROM books");
+$totalBooks = $result->fetch_assoc()['total'];
+
+// Fetch 5 recently added books
+$result = $conn->query("SELECT id, title, author FROM books ORDER BY added_date DESC LIMIT 5");
+$recentBooks = $result->fetch_all(MYSQLI_ASSOC);
 ?>
 
 <!DOCTYPE html>
@@ -38,7 +52,6 @@ $totalBooks = 2;
     <a href="logout.php" class="logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
 </div>
 
-
 <!-- Main Content -->
 <div class="main-content">
     <div class="header">
@@ -64,7 +77,7 @@ $totalBooks = 2;
         </div>
     </div>
 
-    <!-- Table -->
+    <!-- Recently Added Books Table -->
     <div class="recent-books">
         <h2>Recently Added Books</h2>
         <table>
@@ -73,16 +86,27 @@ $totalBooks = 2;
                 <th>Author</th>
                 <th>Action</th>
             </tr>
-            <tr>
-                <td>No books found.</td>
-                <td>-</td>
-                <td>-</td>
-            </tr>
+            <?php if(count($recentBooks) > 0): ?>
+                <?php foreach($recentBooks as $book): ?>
+                    <tr>
+                        <td><?php echo htmlspecialchars($book['title']); ?></td>
+                        <td><?php echo htmlspecialchars($book['author']); ?></td>
+                        <td>
+                            <a href="edit_book.php?id=<?php echo $book['id']; ?>">Edit</a> |
+                            <a href="delete_book.php?id=<?php echo $book['id']; ?>" onclick="return confirm('Are you sure?')">Delete</a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php else: ?>
+                <tr>
+                    <td colspan="3">No books found.</td>
+                </tr>
+            <?php endif; ?>
         </table>
     </div>
 </div>
 
-<!-- Animated counters -->
+<!-- Animated Counters -->
 <script>
 const counters = document.querySelectorAll('.card p');
 counters.forEach(counter => {

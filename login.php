@@ -22,6 +22,9 @@ if (isset($_POST['login'])) {                      //yesley chai username/passwo
 
         // ✅ Verify plain password only
         if ($password === $user['password']) {
+
+            $_SESSION['user_id'] = $user['id'];   // ✅ ONLY FIX (ADDED LINE)
+
             $_SESSION['username'] = $user['username'];
             $_SESSION['user_type'] = $user['user_type'];
             $_SESSION['role'] = $user['role'];  // store role

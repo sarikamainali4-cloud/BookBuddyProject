@@ -1,9 +1,8 @@
 <?php
-session_start();                   // yesley chai  information remember garauxa while they browse
+session_start(); // keep session
 
-
-$conn = new mysqli("localhost", "root", "", "bookbuddydb");       //database sanga connect garxa
-if ($conn->connect_error) die("DB connection failed: " . $conn->connect_error);  //yadi connect xaina banne error show garxa
+$conn = new mysqli("localhost", "root", "", "bookbuddydb");
+if ($conn->connect_error) die("DB connection failed: " . $conn->connect_error);
 
 $message = "";
 
@@ -17,7 +16,7 @@ if (isset($_POST['register'])) {
     $user_type = $_POST['user_type'] ?? 'normal';
 
     // Check if username exists
-    $stmt = $conn->prepare("SELECT * FROM users WHERE LOWER(username) = LOWER(?)");
+    $stmt = $conn->prepare("SELECT id FROM users WHERE LOWER(username) = LOWER(?)");
     $stmt->bind_param("s", $username);
     $stmt->execute();
     $result = $stmt->get_result();
@@ -25,11 +24,25 @@ if (isset($_POST['register'])) {
     if ($result->num_rows > 0) {
         $message = "Username already exists!";
     } else {
+        // If premium user, save info in session and redirect to payment
+        if ($user_type == 'premium') {
+            $_SESSION['temp_register'] = [
+                'username' => $username,
+                'password' => $password,
+                'email' => $email,
+                'phone' => $phone,
+                'address' => $address,
+                'user_type' => $user_type
+            ];
+            header("Location: register_payment.php");
+            exit();
+        }
+
+        // Normal user registration
         $stmt = $conn->prepare("INSERT INTO users (username, password, email, phone, address, user_type, role) VALUES (?, ?, ?, ?, ?, ?, 'user')");
         $stmt->bind_param("ssssss", $username, $password, $email, $phone, $address, $user_type);
         if ($stmt->execute()) {
             $stmt->close();
-            // Redirect to avoid form resubmission
             header("Location: register.php?success=1");
             exit();
         } else {
@@ -41,7 +54,7 @@ if (isset($_POST['register'])) {
 
 // Show success message
 if (isset($_GET['success'])) {
-    $message = "Registered successfully!";
+    $message = "Registered successfully! Please login to continue.";
 }
 ?>
 
@@ -61,7 +74,6 @@ if (isset($_GET['success'])) {
 <div class="container">
 <h2>REGISTER</h2>
 
-<!-- Show message -->
 <?php if($message) {
     $class = str_contains($message, 'successfully') ? 'success' : 'error';
     echo "<p class='$class'>$message</p>";

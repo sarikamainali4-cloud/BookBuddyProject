@@ -19,35 +19,11 @@ $users = $conn->query("
 <head>
     <meta charset="UTF-8">
     <title>User Details</title>
-    <style>
-        body {
-            margin: 0;
-            padding: 20px;
-            font-family: "Segoe UI", Arial, sans-serif;
-            background-color: #fff8e7; /* Cream background like Add Genre */
-        }
-        h1, h2 {
-            margin: 0 0 15px 0;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: #fff;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-        }
-        th, td {
-            padding: 12px;
-            text-align: left;
-            border-bottom: 1px solid #ccc;
-        }
-        th {
-            background-color: #f4e1c1;
-        }
-    </style>
+   <link rel="stylesheet" href="users.css">
+
 </head>
 <body>
-
-<h1>Welcome, <?= htmlspecialchars($_SESSION['username']); ?>!</h1>
+<h1 style="text-align: center;">Welcome, <?= htmlspecialchars($_SESSION['username']); ?>!</h1>
 <h2>User Details</h2>
 
 <table>
