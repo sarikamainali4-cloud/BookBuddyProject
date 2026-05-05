@@ -1,131 +1,197 @@
 <?php
-include('../db_connect.php');
+session_start();
+$conn = mysqli_connect('localhost', 'root', '', 'bookbuddydb');
+if (!$conn) die("Connection failed: " . mysqli_connect_error());
 
-$msg = '';
+// Ensure Uploads folder exists
+if (!is_dir("Uploads")) mkdir("Uploads", 0777, true);
 
-// Get book ID from URL
-if (!isset($_GET['id'])) {
-    header("Location: admindashboard.php");
-    exit();
-}
+// Sanitize book_id
+$book_id = isset($_GET['book_id']) ? intval($_GET['book_id']) : 0;
+if ($book_id <= 0) die("Invalid book ID.");
 
-$book_id = $_GET['id'];
+// Fetch book with image and genres
+$sql = "SELECT b.*, i.image_name,
+               GROUP_CONCAT(bg.genre_id) AS genre_ids
+        FROM book b
+        LEFT JOIN image i ON b.book_id = i.book_id
+        LEFT JOIN book_genre bg ON b.book_id = bg.book_id
+        WHERE b.book_id = $book_id
+        GROUP BY b.book_id, i.image_name";
+$result = mysqli_query($conn, $sql);
+$book = mysqli_fetch_assoc($result);
 
-// Fetch current book data
-$stmt = $conn->prepare("SELECT * FROM books WHERE id = ?");
-$stmt->bind_param("i", $book_id);
-$stmt->execute();
-$result = $stmt->get_result();
-$book = $result->fetch_assoc();
-$stmt->close();
+$all_genres_res = mysqli_query($conn, "SELECT * FROM genre");
+$all_genres = mysqli_fetch_all($all_genres_res, MYSQLI_ASSOC);
 
-// Handle form submission
-if (isset($_POST['update'])) {
-    $title       = trim($_POST['book_title']);
-    $author      = trim($_POST['author']);
-    $isbn        = trim($_POST['isbn']);
-    $genre       = trim($_POST['genre']);
-    $description = trim($_POST['description']);
-    $price       = trim($_POST['price']);
-    $book_type   = $_POST['book_type']; // ✅ Added
+$selected_genres = !empty($book['genre_ids']) ? array_map('intval', explode(',', $book['genre_ids'])) : [];
 
-    $uploadDir = __DIR__ . '/../uploads/';
+$imagePath = !empty($book['image_name']) ? "Uploads/".$book['image_name'] : "";
+$pdfPath = !empty($book['pdflink']) ? "Uploads/".$book['pdflink'] : "";
 
-    // Update PDF if new one uploaded
-    if (isset($_FILES['pdf_file']) && $_FILES['pdf_file']['error'] === 0) {
-        if (file_exists('../'.$book['pdf_file'])) unlink('../'.$book['pdf_file']); // remove old PDF
-        $pdfName = basename($_FILES['pdf_file']['name']);
-        $pdfTarget = $uploadDir . $pdfName;
-        move_uploaded_file($_FILES['pdf_file']['tmp_name'], $pdfTarget);
-        $pdfPath = 'uploads/' . $pdfName;
-    } else {
-        $pdfPath = $book['pdf_file'];
+$isbn_error = $pdf_error = $image_error = '';
+
+// ===== POST handling =====
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $title = mysqli_real_escape_string($conn, $_POST['title']);
+    $author = mysqli_real_escape_string($conn, $_POST['author']);
+    $isbn = mysqli_real_escape_string($conn, $_POST['isbn']);
+    $description = mysqli_real_escape_string($conn, $_POST['description']);
+    $genre_ids = $_POST['genres'] ?? [];
+
+    // Clean ISBN: remove hyphens and spaces for validation
+    $isbn_clean = str_replace(['-', ' '], '', $isbn);
+
+    // Validate 13 digits
+    if (!preg_match('/^\d{13}$/', $isbn_clean)) {
+        $isbn_error = "ISBN must be exactly 13 digits (numbers only)";
     }
 
-    // Update image if new one uploaded
-    if (isset($_FILES['book_image']) && $_FILES['book_image']['error'] === 0) {
-        if (!empty($book['book_image']) && file_exists('../'.$book['book_image'])) unlink('../'.$book['book_image']); // remove old image
-        $imgName = basename($_FILES['book_image']['name']);
-        $imgTarget = $uploadDir . $imgName;
-        move_uploaded_file($_FILES['book_image']['tmp_name'], $imgTarget);
-        $imagePath = 'uploads/' . $imgName;
-    } else {
-        $imagePath = $book['book_image'];
-    }
+    if (empty($isbn_error)) {
+        // Update book table
+        $update_sql = "UPDATE book SET title='$title', author='$author', isbn='$isbn', description='$description' WHERE book_id=$book_id";
+        if (!mysqli_query($conn, $update_sql)) {
+            die("Error updating book: " . mysqli_error($conn));
+        }
 
-    // Update database ✅ Include book_type
-    $stmt = $conn->prepare("
-        UPDATE books 
-        SET title=?, author=?, isbn=?, genre=?, description=?, pdf_file=?, price=?, book_image=?, book_type=? 
-        WHERE id=?
-    ");
-    $stmt->bind_param("ssssssdssi", $title, $author, $isbn, $genre, $description, $pdfPath, $price, $imagePath, $book_type, $book_id);
-    
-    if ($stmt->execute()) {
-        $msg = "✅ Book updated successfully!";
-        header("Location: admindashboard.php?msg=Book+updated");
-        exit();
-    } else {
-        $msg = "❌ Error: " . $stmt->error;
+        // Update genres
+        mysqli_query($conn, "DELETE FROM book_genre WHERE book_id=$book_id");
+        foreach ($genre_ids as $gid) {
+            $gid = intval($gid);
+            mysqli_query($conn, "INSERT INTO book_genre (book_id, genre_id) VALUES ($book_id, $gid)");
+        }
+
+        // Handle image
+        if (!empty($_FILES['image']['name'])) {
+            $image_name = time().'_'.basename($_FILES['image']['name']);
+            $image_tmp = $_FILES['image']['tmp_name'];
+
+            // delete old image
+            $oldImgRes = mysqli_query($conn, "SELECT image_name FROM image WHERE book_id=$book_id");
+            $oldImg = mysqli_fetch_assoc($oldImgRes)['image_name'] ?? '';
+            if ($oldImg && file_exists("Uploads/".$oldImg)) unlink("Uploads/".$oldImg);
+
+            move_uploaded_file($image_tmp, "Uploads/".$image_name);
+
+            $checkImage = mysqli_query($conn, "SELECT * FROM image WHERE book_id=$book_id");
+            if (mysqli_num_rows($checkImage) > 0) {
+                mysqli_query($conn, "UPDATE image SET image_name='$image_name' WHERE book_id=$book_id");
+            } else {
+                mysqli_query($conn, "INSERT INTO image (book_id, image_name) VALUES ($book_id, '$image_name')");
+            }
+        }
+
+        // Handle PDF
+        if (!empty($_FILES['pdf']['name'])) {
+            $pdf_name = time().'_'.basename($_FILES['pdf']['name']);
+            $pdf_tmp = $_FILES['pdf']['tmp_name'];
+
+            // delete old pdf
+            $oldPdfRes = mysqli_query($conn, "SELECT pdflink FROM book WHERE book_id=$book_id");
+            $oldPdf = basename(mysqli_fetch_assoc($oldPdfRes)['pdflink'] ?? '');
+            if ($oldPdf && file_exists("Uploads/".$oldPdf)) unlink("Uploads/".$oldPdf);
+
+            move_uploaded_file($pdf_tmp, "Uploads/".$pdf_name);
+            mysqli_query($conn, "UPDATE book SET pdflink='$pdf_name' WHERE book_id=$book_id");
+        }
+
+        header("Location: displaybooks_db.php");
+        exit;
     }
-    $stmt->close();
 }
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Edit Book</title>
-<link rel="stylesheet" href="edit_book.css">
+<title>Edit Book - <?php echo htmlspecialchars($book['title']); ?></title>
+<style>
+body {
+    font-family: Arial;
+    background: url('bookpic1.jpg') no-repeat center center/cover;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+.container {
+    background: rgba(255,255,255,0.95);
+    padding: 30px;
+    border-radius: 12px;
+    width: 500px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+}
+h2 { text-align: center; color: #4E3B31; }
+.form-group { margin-bottom: 15px; }
+label { display: block; margin-bottom: 5px; color: #6F4C3E; }
+input, textarea, select { width: 100%; padding: 10px; border: 1px solid #C2B280; border-radius: 6px; }
+button { width: 100%; padding: 12px; background: #8B5A2B; color: white; border: none; border-radius: 6px; cursor: pointer; }
+button:hover { background: #A0522D; }
+.back-btn { display: inline-block; margin-bottom: 10px; color: white; background: red; padding: 6px 10px; border-radius: 5px; text-decoration: none; }
+.current-file { margin-top: 5px; font-size: 0.9em; }
+</style>
 </head>
 <body>
+
 <div class="container">
-    <a href="admindashboard.php" class="back-btn">← Back</a>
-    <h2>Edit Book</h2>
+<a href="displaybooks_db.php" class="back-btn">Back</a>
 
-    <?php if(!empty($msg)) echo "<div class='msg'>$msg</div>"; ?>
+<form action="" method="POST" enctype="multipart/form-data">
+<h2>Edit Book</h2>
 
-    <form method="POST" enctype="multipart/form-data">
-        <label>Book Title</label>
-        <input type="text" name="book_title" value="<?= $book['title'] ?>" required>
-
-        <label>Author</label>
-        <input type="text" name="author" value="<?= $book['author'] ?>" required>
-
-        <label>ISBN</label>
-        <input type="text" name="isbn" value="<?= $book['isbn'] ?>">
-
-        <label>Genre</label>
-        <select name="genre" required>
-            <option value="Romance" <?= $book['genre']=='Romance'?'selected':'' ?>>Romance</option>
-            <option value="Sci-Fi" <?= $book['genre']=='Sci-Fi'?'selected':'' ?>>Sci-Fi</option>
-            <option value="Thriller" <?= $book['genre']=='Thriller'?'selected':'' ?>>Thriller</option>
-            <option value="Fantasy" <?= $book['genre']=='Fantasy'?'selected':'' ?>>Fantasy</option>
-            <option value="Autobiography" <?= $book['genre']=='Autobiography'?'selected':'' ?>>Autobiography</option>
-        </select>
-
-        <label>Description</label>
-        <textarea name="description"><?= $book['description'] ?></textarea>
-
-        <label>Price (Rs.)</label>
-        <input type="number" name="price" step="0.01" value="<?= $book['price'] ?>">
-
-        <!-- ✅ Book Type added -->
-        <label>Book Type:</label>
-        <select name="book_type" required>
-            <option value="free" <?= $book['book_type']=='free'?'selected':'' ?>>Free</option>
-            <option value="premium" <?= $book['book_type']=='premium'?'selected':'' ?>>Premium</option>
-        </select>
-
-        <label>Replace PDF (optional)</label>
-        <input type="file" name="pdf_file" accept="application/pdf">
-
-        <label>Replace Book Image (optional)</label>
-        <input type="file" name="book_image" accept="image/*">
-
-        <input type="submit" name="update" value="Update Book">
-    </form>
+<div class="form-group">
+<label>Title</label>
+<input type="text" name="title" value="<?php echo htmlspecialchars($book['title']); ?>" required>
 </div>
+
+<div class="form-group">
+<label>Author</label>
+<input type="text" name="author" value="<?php echo htmlspecialchars($book['author']); ?>" required>
+</div>
+
+<div class="form-group">
+<label>ISBN</label>
+<input type="text" name="isbn" value="<?php echo htmlspecialchars($book['isbn']); ?>" required>
+<?php if (!empty($isbn_error)) echo '<div style="color:red">'.$isbn_error.'</div>'; ?>
+</div>
+
+<div class="form-group">
+<label>Genres</label>
+<select name="genres[]" multiple required>
+<?php foreach($all_genres as $g): ?>
+    <option value="<?php echo $g['genre_id']; ?>" <?php echo in_array($g['genre_id'], $selected_genres) ? 'selected' : ''; ?>>
+        <?php echo htmlspecialchars($g['genre_name']); ?>
+    </option>
+<?php endforeach; ?>
+</select>
+</div>
+
+<div class="form-group">
+<label>Upload PDF</label>
+<input type="file" name="pdf" accept=".pdf">
+<?php if($pdfPath && file_exists($pdfPath)): ?>
+    <div class="current-file">Current PDF: <a href="<?php echo $pdfPath; ?>" target="_blank">View PDF</a></div>
+<?php endif; ?>
+</div>
+
+<div class="form-group">
+<label>Description</label>
+<textarea name="description" required><?php echo htmlspecialchars($book['description']); ?></textarea>
+</div>
+
+<div class="form-group">
+<label>Upload Cover Image</label>
+<input type="file" name="image" accept="image/*">
+<?php if($imagePath && file_exists($imagePath)): ?>
+    <div class="current-file">Current Image:</div>
+    <img src="<?php echo $imagePath; ?>" alt="Book Image" style="max-width:120px;margin-top:5px;border-radius:6px;">
+<?php endif; ?>
+</div>
+
+<button type="submit">Update Book</button>
+</form>
+</div>
+
 </body>
 </html>

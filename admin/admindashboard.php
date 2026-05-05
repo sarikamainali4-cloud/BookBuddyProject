@@ -1,28 +1,35 @@
 <?php
 session_start();
-include('../db_connect.php'); // Connect to your database
 
 // Check if admin is logged in
-if (!isset($_SESSION['username']) || $_SESSION['role'] !== 'admin') {
-    header("Location: login.php");
+if (!isset($_SESSION["user_id"]) || !isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
+    header("Location: ../login.php");
     exit();
 }
 
-// Fetch total users
-$result = $conn->query("SELECT COUNT(*) AS total FROM users");
-$totalUsers = $result->fetch_assoc()['total'];
+// Connect to BookBuddy database
+$conn = mysqli_connect('localhost', 'root', '', 'bookbuddydb');
+if (!$conn) {
+    die("Database connection failed: " . mysqli_connect_error());
+}
 
-// Fetch total genres
-$result = $conn->query("SELECT COUNT(*) AS total FROM genres");
-$totalGenres = $result->fetch_assoc()['total'];
+// Set charset (FIX)
+mysqli_set_charset($conn, "utf8");
 
-// Fetch total books
-$result = $conn->query("SELECT COUNT(*) AS total FROM books");
-$totalBooks = $result->fetch_assoc()['total'];
+// Total Users
+$userResult = mysqli_query($conn, "SELECT COUNT(*) AS total_users FROM users");
+$totalUsers = mysqli_fetch_assoc($userResult)['total_users'];
 
-// Fetch 5 recently added books
-$result = $conn->query("SELECT id, title, author FROM books ORDER BY added_date DESC LIMIT 5");
-$recentBooks = $result->fetch_all(MYSQLI_ASSOC);
+// Total Genres
+$genreResult = mysqli_query($conn, "SELECT COUNT(*) AS total_genres FROM genre");
+$totalGenres = mysqli_fetch_assoc($genreResult)['total_genres'];
+
+// Total Books
+$bookResult = mysqli_query($conn, "SELECT COUNT(*) AS total_books FROM book");
+$totalBooks = mysqli_fetch_assoc($bookResult)['total_books'];
+
+// Recent Books
+$recentBooks = mysqli_query($conn, "SELECT title, author FROM book ORDER BY book_id DESC LIMIT 5");
 ?>
 
 <!DOCTYPE html>
@@ -30,102 +37,134 @@ $recentBooks = $result->fetch_all(MYSQLI_ASSOC);
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Admin Dashboard</title>
+<title>BookBuddy - Admin Dashboard</title>
 
-<!-- Google Fonts & Font Awesome -->
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="../user/homepage.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" />
+<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css" />
 
-<!-- External CSS -->
-<link rel="stylesheet" href="admin.css">
+<style>
+body {
+    background-color: #fff7f1;
+    font-family: "Poppins", sans-serif;
+}
+.sidebar {
+    background-color: #ffcad4;
+    height: 100vh;
+    padding-top: 30px;
+}
+.sidebar a {
+    color: #051821;
+    font-weight: bold;
+    display: block;
+    padding: 15px;
+    text-decoration: none;
+}
+.sidebar a:hover {
+    background-color: #f4a8ae;
+}
+.dashboard-header {
+    background-color: #ffcad4;
+    color: #051821;
+    padding: 20px;
+    border-radius: 12px;
+}
+.card-custom {
+    background-color: #ffe5ec;
+    border-radius: 12px;
+}
+.recent-books {
+    background-color: #ffe5ec;
+    border-radius: 12px;
+    padding: 20px;
+}
+</style>
 </head>
+
 <body>
 
-<!-- Sidebar -->
-<div class="sidebar">
-    <div class="logo">📖 BookBuddy</div>
-    <a href="view_users.php"><i class="fa-solid fa-users"></i> User Details</a>
-    <a href="add_genre.php"><i class="fa-solid fa-list"></i> Add Genre</a>
-    <a href="add_book.php"><i class="fa-solid fa-book-medical"></i> Add Book</a>
-    <a href="book_detail.php"><i class="fa-solid fa-book"></i> Book Details</a>
-    <a href="payments.php"><i class="fa-solid fa-dollar-sign"></i> Payment Details</a>
-    <a href="logout.php" class="logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+<div class="container-fluid">
+    <div class="row">
+
+        <!-- Sidebar -->
+        <nav class="col-md-2 sidebar">
+            <h2 class="text-center">📚 BookBuddy</h2>
+
+            <!-- FIXED dashboard link -->
+            <a href="admindashboard.php">Dashboard</a>
+
+            <a href="manage_users.php"><i class="fas fa-user"></i> User Details</a>
+            <a href="genre_display_db.php"><i class="fas fa-plus-circle"></i> Add Genre</a>
+            <a href="addbooks.php"><i class="fas fa-plus-circle"></i> Add Books</a>
+            <a href="displaybooks_db.php"><i class="fas fa-check-circle"></i> Book Details</a>
+            <a href="payment_details.php"><i class="fas fa-check-circle"></i> Payment Details</a>
+            <a href="adminlogout.php" onclick="return confirm('Are you sure you want to logout?')">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </a>
+        </nav>
+
+        <!-- Main Section -->
+        <main class="col-md-10">
+            <div class="dashboard-header mb-4">
+                <h3>Welcome, Admin!</h3>
+            </div>
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <div class="card card-custom p-4 text-center">
+                        <h5>Total Users</h5>
+                        <h3><?php echo $totalUsers; ?></h3>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <div class="card card-custom p-4 text-center">
+                        <h5>Total Genres</h5>
+                        <h3><?php echo $totalGenres; ?></h3>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <div class="card card-custom p-4 text-center">
+                        <h5>Total Books</h5>
+                        <h3><?php echo $totalBooks; ?></h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recently Added Books -->
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <div class="recent-books">
+                        <h5>📖 Recently Added Books</h5>
+                        <ul class="list-group mt-3">
+
+                            <?php if ($recentBooks && mysqli_num_rows($recentBooks) > 0): ?>
+                                <?php while ($book = mysqli_fetch_assoc($recentBooks)): ?>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                        <?php echo htmlspecialchars($book['title']); ?>
+                                        <small class="text-muted">
+                                            by <?php echo htmlspecialchars($book['author']); ?>
+                                        </small>
+                                    </li>
+                                <?php endwhile; ?>
+                            <?php else: ?>
+                                <li class="list-group-item">No books found.</li>
+                            <?php endif; ?>
+
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
 </div>
 
-<!-- Main Content -->
-<div class="main-content">
-    <div class="header">
-        <h1>Welcome, <?php echo $_SESSION['username']; ?>!</h1>
-    </div>
-
-    <!-- Cards -->
-    <div class="cards">
-        <div class="card" data-target="<?php echo $totalUsers; ?>">
-            <h3>Total Users</h3>
-            <p>0</p>
-            <i class="fa-solid fa-users"></i>
-        </div>
-        <div class="card" data-target="<?php echo $totalGenres; ?>">
-            <h3>Total Genres</h3>
-            <p>0</p>
-            <i class="fa-solid fa-list"></i>
-        </div>
-        <div class="card" data-target="<?php echo $totalBooks; ?>">
-            <h3>Total Books</h3>
-            <p>0</p>
-            <i class="fa-solid fa-book"></i>
-        </div>
-    </div>
-
-    <!-- Recently Added Books Table -->
-    <div class="recent-books">
-        <h2>Recently Added Books</h2>
-        <table>
-            <tr>
-                <th>Title</th>
-                <th>Author</th>
-                <th>Action</th>
-            </tr>
-            <?php if(count($recentBooks) > 0): ?>
-                <?php foreach($recentBooks as $book): ?>
-                    <tr>
-                        <td><?php echo htmlspecialchars($book['title']); ?></td>
-                        <td><?php echo htmlspecialchars($book['author']); ?></td>
-                        <td>
-                            <a href="edit_book.php?id=<?php echo $book['id']; ?>">Edit</a> |
-                            <a href="delete_book.php?id=<?php echo $book['id']; ?>" onclick="return confirm('Are you sure?')">Delete</a>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <tr>
-                    <td colspan="3">No books found.</td>
-                </tr>
-            <?php endif; ?>
-        </table>
-    </div>
-</div>
-
-<!-- Animated Counters -->
-<script>
-const counters = document.querySelectorAll('.card p');
-counters.forEach(counter => {
-    const target = +counter.parentElement.dataset.target;
-    let count = 0;
-    const step = target / 100;
-
-    function update() {
-        count += step;
-        if(count < target){
-            counter.textContent = Math.ceil(count);
-            requestAnimationFrame(update);
-        } else {
-            counter.textContent = target;
-        }
-    }
-    update();
-});
-</script>
+<?php
+// Close DB connection (FIX)
+mysqli_close($conn);
+?>
 
 </body>
 </html>

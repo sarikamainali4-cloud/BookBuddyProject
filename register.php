@@ -1,60 +1,78 @@
 <?php
-session_start(); // keep session
+session_start();
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
 
 $conn = new mysqli("localhost", "root", "", "bookbuddydb");
 if ($conn->connect_error) die("DB connection failed: " . $conn->connect_error);
 
 $message = "";
 
-// Handle form submission
 if (isset($_POST['register'])) {
-    $username = trim($_POST['username']);
-    $password = $_POST['password'];
-    $email = $_POST['email'];
-    $phone = $_POST['phone'];
-    $address = $_POST['address'];
+
+    $username  = trim($_POST['username']);
+    $password  = $_POST['password'];
+    $email     = trim($_POST['email']);
+    $phone     = trim($_POST['phone']);
+    $address   = trim($_POST['address']);
     $user_type = $_POST['user_type'] ?? 'normal';
 
-    // Check if username exists
-    $stmt = $conn->prepare("SELECT id FROM users WHERE LOWER(username) = LOWER(?)");
-    $stmt->bind_param("s", $username);
-    $stmt->execute();
-    $result = $stmt->get_result();
-
-    if ($result->num_rows > 0) {
-        $message = "Username already exists!";
+    // Validation
+    if ($username=="" || $password=="" || $email=="" || $phone=="" || $address=="") {
+        $message = "All fields are required!";
+    } elseif (preg_match('/\s{2,}/', $username)) {
+        $message = "Username cannot contain double spaces!";
+    } elseif (!preg_match('/^[A-Za-z ]{3,20}$/', $username)) {
+        $message = "Username must contain alphabets only!";
+    } elseif (strlen($password) < 6) {
+        $message = "Password must be at least 6 characters!";
+    } elseif (!preg_match('/^[a-zA-Z0-9._%+-]+@gmail\.com$/', $email)) {
+        $message = "Email must be a valid @gmail.com address!";
+    } elseif (!preg_match('/^[0-9]{10}$/', $phone)) {
+        $message = "Phone must be exactly 10 digits!";
+    } elseif ($address == "") {
+        $message = "Address is required!";
     } else {
-        // If premium user, save info in session and redirect to payment
-        if ($user_type == 'premium') {
-            $_SESSION['temp_register'] = [
-                'username' => $username,
-                'password' => $password,
-                'email' => $email,
-                'phone' => $phone,
-                'address' => $address,
-                'user_type' => $user_type
-            ];
-            header("Location: register_payment.php");
-            exit();
-        }
+        // Check username
+        $stmt = $conn->prepare("SELECT id FROM users WHERE LOWER(username)=LOWER(?)");
+        $stmt->bind_param("s", $username);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $stmt->close();
 
-        // Normal user registration
-        $stmt = $conn->prepare("INSERT INTO users (username, password, email, phone, address, user_type, role) VALUES (?, ?, ?, ?, ?, ?, 'user')");
-        $stmt->bind_param("ssssss", $username, $password, $email, $phone, $address, $user_type);
-        if ($stmt->execute()) {
-            $stmt->close();
-            header("Location: register.php?success=1");
-            exit();
+        if ($result->num_rows > 0) {
+            $message = "Username already exists!";
         } else {
-            $message = "Registration failed: " . $stmt->error;
+            // Premium users → redirect to payment page
+            if ($user_type == 'premium') {
+                $_SESSION['temp_register'] = [
+                    'username' => $username,
+                    'password' => $password,
+                    'email'    => $email,
+                    'phone'    => $phone,
+                    'address'  => $address,
+                    'user_type'=> $user_type
+                ];
+                header("Location: register_payment.php");
+                exit();
+            }
+
+            // Normal user → insert into DB
+            $stmt = $conn->prepare(
+                "INSERT INTO users (username, password, email, phone, address, user_type, role)
+                 VALUES (?, ?, ?, ?, ?, ?, 'user')"
+            );
+            $stmt->bind_param("ssssss", $username, $password, $email, $phone, $address, $user_type);
+
+            if ($stmt->execute()) {
+                $message = "Registered successfully! Please login to continue.";
+            } else {
+                $message = "Registration failed! Error: ".$stmt->error;
+            }
+            $stmt->close();
         }
     }
-    $stmt->close();
-}
-
-// Show success message
-if (isset($_GET['success'])) {
-    $message = "Registered successfully! Please login to continue.";
 }
 ?>
 
@@ -66,20 +84,23 @@ if (isset($_GET['success'])) {
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <style>
-.error { color: red; font-size: 14px; margin-top: 4px; text-align: left; }
-.success { color: green; font-weight: bold; margin-bottom: 10px; }
+.error { color:red; font-size:14px; margin-bottom:10px; }
+.success { color:green; font-weight:bold; margin-bottom:10px; }
 </style>
 </head>
 <body>
 <div class="container">
 <h2>REGISTER</h2>
 
-<?php if($message) {
-    $class = str_contains($message, 'successfully') ? 'success' : 'error';
+<?php
+if ($message) {
+    $class = (strpos($message, 'successfully') !== false) ? 'success' : 'error';
     echo "<p class='$class'>$message</p>";
-} ?>
+}
+?>
 
 <form name="registerForm" method="post" onsubmit="return validateForm()">
+
     <div class="form-group">
         <input type="text" name="username" placeholder=" " required>
         <label>Username</label>
@@ -111,8 +132,8 @@ if (isset($_GET['success'])) {
     </div>
 
     <div class="user-type">
-        <label><input type="radio" name="user_type" value="normal" checked><span>Normal User</span></label>
-        <label><input type="radio" name="user_type" value="premium"><span>Premium User</span></label>
+        <label><input type="radio" name="user_type" value="normal" checked> Normal User</label>
+        <label><input type="radio" name="user_type" value="premium"> Premium User</label>
     </div>
 
     <input id="btn" type="submit" name="register" value="REGISTER">
@@ -122,21 +143,25 @@ if (isset($_GET['success'])) {
 
 <script>
 function validateForm() {
-    const username = document.forms["registerForm"]["username"].value.trim();
-    const password = document.forms["registerForm"]["password"].value;
+    const f = document.forms["registerForm"];
+    const username = f["username"].value.trim();
+    const password = f["password"].value;
+    const email    = f["email"].value.trim();
+    const phone    = f["phone"].value.trim();
+    const address  = f["address"].value.trim();
 
-    if (/\s{2,}/.test(username)) {
-        alert("Username cannot contain double spaces!");
-        return false;
-    }
-    if (!/^[a-zA-Z0-9_ ]{3,20}$/.test(username)) {
-        alert("Username must be 3–20 characters (letters, numbers, and spaces allowed)!");
-        return false;
-    }
-    if (password.length < 6) {
-        alert("Password must be at least 6 characters!");
-        return false;
-    }
+    if (!username || !password || !email || !phone || !address)
+         { alert("All fields are required!"); return false; }
+    if (!/^[A-Za-z ]{3,20}$/.test(username))
+         { alert("Username must contain alphabets only!"); return false; }
+    if (password.length < 6)
+         { alert("Password must be at least 6 characters!"); return false; }
+    if (!/^[a-zA-Z0-9._%+-]+@gmail\.com$/.test(email))
+         { alert("Email must be a valid @gmail.com address!"); return false; }
+    if (!/^[0-9]{10}$/.test(phone)) 
+        { alert("Phone must be exactly 10 digits!"); return false; }
+    if (address === "")
+         { alert("Address is required!"); return false; }
     return true;
 }
 </script>

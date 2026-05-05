@@ -2,6 +2,8 @@
 session_start();
 session_unset();
 session_destroy();
-header("Location: ../login.php"); // redirect to login page
+
+// Redirect to root login.php
+header("Location: ../login.php"); // go one folder up
 exit();
 ?>
